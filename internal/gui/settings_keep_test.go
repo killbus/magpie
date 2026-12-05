@@ -2,6 +2,7 @@ package gui
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -155,6 +156,8 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 		ModelEffortOverrides: map[string][]string{"p/m": {"low", "high"}},
 		ModelEffortDeciders:  map[string]string{"p/m": "ts/jev-latest"},
 		ModelFastOffered:     map[string]bool{"p/m": true},
+		ModelOverride:        map[string]json.RawMessage{"p/m": json.RawMessage(`{"temperature":0.2}`)},
+		ModelOverrideInherit: map[string]bool{"p/n": false},
 		RedactRules:          []redact.Rule{{Kind: "prefix", Prefix: "oc_sk_"}},
 		RedactActions:        map[string]string{"API_KEY": "block", "EMAIL": "warn"},
 		RedactAllow:          []string{"team@kelvarn.io"},

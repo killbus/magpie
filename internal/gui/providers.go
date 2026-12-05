@@ -132,6 +132,13 @@ type modelJSON struct {
 	Override      bool     `json:"override,omitempty"`
 	FastOffered   bool     `json:"fastOffered,omitempty"`
 	Offers        bool     `json:"offers,omitempty"`
+	// ParamOverride is the model's own param override, as the editor shows
+	// and saves it (magpie model override); OverrideFrom and OverrideOff
+	// say where the override that applies to it comes from: "own" for its
+	// own, "provider" for its provider's <pid>/*, off for the opt-out
+	ParamOverride json.RawMessage `json:"paramOverride,omitempty"`
+	OverrideFrom  string          `json:"overrideFrom,omitempty"`
+	OverrideOff   bool            `json:"overrideOff,omitempty"`
 	// Vendor is the provider's own id of a model the user lists by
 	// another (provider.SetModelID), "" for one listed by its own; IDs
 	// says the provider's models can be given ids at all (a key's)
@@ -215,6 +222,9 @@ type providerJSON struct {
 	Headers   map[string]string `json:"headers,omitempty"`
 	// JSON fields added to each request's body (provider.ExtraBody, #1604)
 	ExtraBody provider.ExtraBody `json:"extraBody,omitempty"`
+	// Override is the param override for every model of it, <pid>/* (magpie
+	// model override), as the editor shows and saves it
+	Override json.RawMessage `json:"override,omitempty"`
 	// headers of the vendor's reply passed on (provider.ReplyHeaders, #4145)
 	ReplyHeaders []string `json:"replyHeaders,omitempty"`
 	// headers of the agent's request passed on (provider.PassHeaders)
@@ -1225,6 +1235,10 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 		out.AgyWait = provider.AgyWaiting()
 	}
 	out.AgentChoices = agentChoicesOf(p)
+	// the param override for every model of it (magpie model override)
+	if raw, ok := p.ModelOverrides()["*"]; ok {
+		out.Override = raw
+	}
 	if p.Account != nil {
 		for _, r := range p.AccountRefs() {
 			if s := provider.SeatNameOf(p.ID, r); s != "" {
@@ -1610,6 +1624,20 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 		if provider.Reasonless(p.ID, m.ID) {
 			// none of its levels is kept: each is there to tick again
 			j.Reasonless, j.Kept = true, nil
+		}
+		// the param override that applies to it (magpie model override): its
+		// own, else its provider's <pid>/* unless it opted out of that, else
+		// none — OverrideOff says so, and only then
+		off := false
+		if v, ok := held.ModelOverrideInherit[p.ID+"/"+m.ID]; ok && !v {
+			off = true
+		}
+		if _, ok := held.ModelOverride[p.ID+"/"+m.ID]; ok {
+			j.ParamOverride, j.OverrideFrom = held.ModelOverride[p.ID+"/"+m.ID], "own"
+		} else if _, ok := held.ModelOverride[p.ID+"/*"]; ok && !off {
+			j.OverrideFrom = "provider"
+		} else if off {
+			j.OverrideOff = true
 		}
 		return j
 	}
