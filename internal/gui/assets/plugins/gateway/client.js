@@ -1002,6 +1002,15 @@ function capHeldSaid(h, who) {
     : t("To use it now, raise or lift the cap: Providers → the account's “{pill}”", { pill: t("Cap {n}%", { n: capNum(cap) }) }));
   return { short, long: lines.join(" "), title: lines.join("\n") };
 }
+// overrideBadge: the param override operations that changed a request's
+// body, for Recent calls; the lines are the Routing page's own words
+function overrideBadge(lines) {
+  const b = el("span", "override-badge");
+  b.append(svg("M3 3h10v10H3zM5.5 6.5h5M5.5 9.5h3", 11, 1.6), el("span", "", fmtN(lines.length)));
+  b.title = t(lines.length === 1 ? "1 param override operation changed this request: {lines}" : "{n} param override operations changed this request: {lines}", { n: fmtN(lines.length), lines: lines.join("; ") });
+  b.setAttribute("aria-label", b.title);
+  return b;
+}
 
 function renderActivity() {
   const g = providers.gateway;
@@ -1038,6 +1047,8 @@ function renderActivity() {
     r.append(el("span", "p", c.from === c.to ? c.from : `${c.from} → ${c.to}`));
     // what masking kept from the vendor, its record a click away
     if (c.masked?.n || c.masked?.warned || c.masked?.unread) r.append(maskedBadge(c.masked));
+    // the param override operations that changed the body it went out as
+    if (c.overrides?.length) r.append(overrideBadge(c.overrides));
     r.append(el("span", "grow"));
     // magpie's own 429 at the cap the user set says which window, its use
     // and the cap (zwm_vincent on X), the rest of why in its title
